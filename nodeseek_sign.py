@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 
 import os
+import re
+import sys
 import time
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -127,13 +129,13 @@ def save_cookie_to_github_var(var_name: str, cookie: str):
 
     data = {"name": var_name, "value": cookie}
 
-    response = py_requests.patch(url_check, headers=headers, json=data)
+    response = py_requests.patch(url_check, headers=headers, json=data, timeout=15)
     if response.status_code == 204:
         print(f"GitHub: {var_name} 更新成功")
         return True
     elif response.status_code == 404:
         print(f"GitHub: {var_name} 不存在，尝试创建...")
-        response = py_requests.post(url_create, headers=headers, json=data)
+        response = py_requests.post(url_create, headers=headers, json=data, timeout=15)
         if response.status_code == 201:
             print(f"GitHub: {var_name} 创建成功")
             return True
@@ -147,6 +149,9 @@ def save_cookie_to_github_var(var_name: str, cookie: str):
 # ---------------- 青龙面板变量删除函数 ----------------
 def delete_ql_env(var_name: str):
     """删除青龙面板中的指定环境变量"""
+    if "QLAPI" not in globals():
+        print("QLAPI 未注入（非青龙脚本运行环境），跳过青龙变量删除")
+        return False
     try:
         print(f"查询要删除的环境变量: {var_name}")
         env_result = QLAPI.getEnvs({"searchValue": var_name})
@@ -235,8 +240,10 @@ def save_cookie(var_name: str, cookie: str):
         print("检测到青龙环境，保存变量到青龙面板...")
         return save_cookie_to_ql(var_name, cookie)
     elif env_type == "github":
-        print("检测到GitHub环境，保存变量到GitHub Actions...")
-        return save_cookie_to_github_var(var_name, cookie)
+        # 安全说明: 不再把 Cookie 明文写回 Actions 变量 (variables 不加密/不打码)。
+                # 如需自动回写, 请改用 Secrets API (需 libsodium 加密) 后再启用。
+        print("检测到GitHub环境：出于安全原因已禁用 Cookie 明文回写到 Actions 变量，请手动更新 Secret NS_COOKIE")
+        return False
     else:
         print("未检测到支持的环境，跳过变量保存")
         return False
@@ -273,7 +280,7 @@ def session_login(user, password, solver_type, api_base_url, client_key):
     initial_impersonate = IMPERSONATE_VERSION
     session = requests.Session(impersonate=initial_impersonate)
     print(f"[INFO] 使用初始 impersonate: {initial_impersonate}")
-    session.get("https://www.nodeseek.com/signIn.html")
+    session.get("https://www.nodeseek.com/signIn.html", timeout=25)
 
     data = {
         "username": user,
@@ -295,7 +302,7 @@ def session_login(user, password, solver_type, api_base_url, client_key):
         'Content-Type': "application/json"
     }
     try:
-        response = session.post("https://www.nodeseek.com/api/account/signIn", json=data, headers=headers)
+        response = session.post("https://www.nodeseek.com/api/account/signIn", json=data, headers=headers, timeout=25)
         resp_json = response.json()
         if resp_json.get("success"):
             cookies = session.cookies.get_dict()
@@ -320,7 +327,7 @@ def _request_with_impersonate_fallback(method: str, url: str, *, headers: dict, 
     last_resp = None
     last_err = None
     # 优先尝试 IMPERSONATE_VERSION，然后尝试 IMPERSONATE_CANDIDATES（去重）
-    ordered_candidates = [IMPERSONATE_VERSION] + [v for v in IMPERSONATE_CANDIDATES if v != IMPERSONATE_VERSION]
+    ordered_candidates = ([IMPERSONATE_VERSION] + [v for v in IMPERSONATE_CANDIDATES if v != IMPERSONATE_VERSION])[:5]
     for ver in ordered_candidates:
         try:
             resp = requests.request(method, url, headers=headers, json=json_data, impersonate=ver, timeout=timeout)
@@ -522,16 +529,12 @@ if __name__ == "__main__":
     if user and password:
         accounts.append({"user": user, "password": password})
 
-    index = 1
-    while True:
+    for index in range(1, 21):
         user = os.getenv(f"USER{index}")
         password = os.getenv(f"PASS{index}")
         if user and password:
             accounts.append({"user": user, "password": password})
-            index += 1
-        else:
-            break
-    
+            
     # 读取现有Cookie
     all_cookies = ""
     if detect_environment() == "docker":
@@ -548,7 +551,7 @@ if __name__ == "__main__":
     else:
         all_cookies = os.getenv("NS_COOKIE", "")
         
-    cookie_list = all_cookies.split("&")
+    cookie_list = re.split(r"[&\n]+", all_cookies)
     cookie_list = [c.strip() for c in cookie_list if c.strip()]
     
     print(f"共发现 {len(accounts)} 个账户配置，{len(cookie_list)} 个现有Cookie")
@@ -566,6 +569,7 @@ if __name__ == "__main__":
         cookie_list.append("")
     
     cookies_updated = False
+    success_count = 0
     
     for i in range(max_count):
         account_index = i + 1
@@ -584,6 +588,7 @@ if __name__ == "__main__":
             result, msg = "invalid", "无Cookie"
 
         if result in ["success", "already"]:
+            success_count += 1
             print(f"账号 {display_user} 签到成功: {msg}")
             
             print("正在查询签到收益统计...")
@@ -609,8 +614,11 @@ if __name__ == "__main__":
                 new_cookie = session_login(user, password, solver_type, api_base_url, client_key)
                 if new_cookie:
                     print("登录成功，使用新Cookie重新签到...")
-                    result, msg = sign(new_cookie, ns_random)
+                cookie_list[i] = new_cookie
+                                cookies_updated = True
+                result, msg = sign(new_cookie, ns_random)
                     if result in ["success", "already"]:
+                        success_count += 1
                         print(f"账号 {display_user} 签到成功: {msg}")
                         cookies_updated = True
                         
@@ -642,6 +650,11 @@ if __name__ == "__main__":
                             print(f"发送通知失败: {e}")
             else:
                 print(f"账号 {display_user} 无法重新登录: 未配置用户名或密码")
+                if hadsend:
+                    try:
+                        send("NodeSeek 签到失败", f"账号 {display_user} 签到失败：{msg}（未配置用户名密码，无法自动重新登录）")
+                    except Exception as e:
+                        print(f"发送通知失败: {e}")
     
     if cookies_updated and cookie_list:
         print("\n==== 处理完毕，保存更新后的Cookie ====")
@@ -651,3 +664,6 @@ if __name__ == "__main__":
             print("所有Cookie已成功保存")
         except Exception as e:
             print(f"保存Cookie变量异常: {e}")
+    if max_count > 0 and success_count == 0:
+        print("所有账号签到均失败，退出码 1")
+sys.exit(1)
