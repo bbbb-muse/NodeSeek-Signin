@@ -23,11 +23,15 @@ def get_run_config():
     """
     run_at_env = os.environ.get('RUN_AT', '08:00-10:59')
 
-    if re.fullmatch(r'\d{2}:\d{2}', run_at_env):
+    def _valid_hhmm(s):
+        
+        h, m = map(int, s.split(':'))
+        return 0 <= h <= 23 and 0 <= m <= 59 
+        if re.fullmatch(r'\d{2}:\d{2}', run_at_env) and _valid_hhmm(run_at_env):
         print(f"检测到固定时间模式: {run_at_env}", flush=True)
         return 'fixed', run_at_env
     
-    if re.fullmatch(r'\d{2}:\d{2}-\d{2}:\d{2}', run_at_env):
+    if re.fullmatch(r'\d{2}:\d{2}-\d{2}:\d{2}', run_at_env) and all(_valid_hhmm(p) for p in run_at_env.split('-')):
         print(f"检测到随机时间范围模式: {run_at_env}", flush=True)
         return 'range', run_at_env
 
@@ -61,8 +65,9 @@ def calculate_next_run_time(mode, value):
         end_time = datetime.time(end_h, end_m)
 
         start_today = now.replace(hour=start_h, minute=start_m, second=0, microsecond=0)
+        end_today = now.replace(hour=end_h, minute=end_m, second=0, microsecond=0)
 
-        if now < start_today:
+        if now < start_today or now <= end_today:
             target_date = now.date()
         else:
             target_date = now.date() + datetime.timedelta(days=1)
@@ -75,6 +80,8 @@ def calculate_next_run_time(mode, value):
 
         start_timestamp = int(start_target.timestamp())
         end_timestamp = int(end_target.timestamp())
+        # 若当前已在窗口内，从当前时刻起随机，避免错过今天
+        start_timestamp = max(start_timestamp, int(now.timestamp()))
         
         random_timestamp = random.randint(start_timestamp, end_timestamp)
         return datetime.datetime.fromtimestamp(random_timestamp, tz=GMT8)
@@ -85,7 +92,8 @@ def run_checkin_task():
     """
     print(f"[{datetime.datetime.now(GMT8).strftime('%Y-%m-%d %H:%M:%S')}] 开始执行签到任务...", flush=True)
     try:
-        subprocess.run([sys.executable, "nodeseek_sign.py"], check=True)
+        script_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "nodeseek_sign.py")
+        subprocess.run([sys.executable, script_path], check=True)
         print(f"[{datetime.datetime.now(GMT8).strftime('%Y-%m-%d %H:%M:%S')}] 签到任务执行完毕。", flush=True)
     except FileNotFoundError:
         print("错误: 'nodeseek_sign.py' 未找到。请确保它与 scheduler.py 位于同一目录。", flush=True)
