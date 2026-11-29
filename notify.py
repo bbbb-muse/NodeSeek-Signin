@@ -127,8 +127,8 @@ for k in push_config:
         v = os.getenv(k)
         if isinstance(push_config[k], bool):
             push_config[k] = str(v).strip().lower() in ("1", "true", "yes", "on")
-    else:
-                push_config[k] = v
+        else:
+            push_config[k] = v
 
 
 def bark(title: str, content: str) -> None:
