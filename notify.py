@@ -127,7 +127,7 @@ for k in push_config:
         v = os.getenv(k)
         if isinstance(push_config[k], bool):
             push_config[k] = str(v).strip().lower() in ("1", "true", "yes", "on")
-        else:
+    else:
                 push_config[k] = v
 
 
@@ -871,10 +871,10 @@ def one() -> str:
     """
     url = "https://v1.hitokoto.cn/"
     try:
-            res = requests.get(url, timeout=5).json()
+        res = requests.get(url, timeout=5).json()
         return res["hitokoto"] + "    ----" + res["from"]
-except Exception:
-return ""
+    except Exception:
+        return ""
 
 
 def add_notify_function():
@@ -961,8 +961,8 @@ def send(title: str, content: str, ignore_default_config: bool = False, **kwargs
             return
 
     hitokoto = push_config.get("HITOKOTO")
-_quote = one() if hitokoto else ""
-content += "\n\n" + _quote if _quote else ""
+    _quote = one() if hitokoto else ""
+    content += "\n\n" + _quote if _quote else ""
 
     notify_function = add_notify_function()
     ts = [
