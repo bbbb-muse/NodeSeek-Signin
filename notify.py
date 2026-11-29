@@ -125,7 +125,10 @@ push_config = {
 for k in push_config:
     if os.getenv(k):
         v = os.getenv(k)
-        push_config[k] = v
+        if isinstance(push_config[k], bool):
+            push_config[k] = str(v).strip().lower() in ("1", "true", "yes", "on")
+        else:
+                push_config[k] = v
 
 
 def bark(title: str, content: str) -> None:
@@ -867,8 +870,11 @@ def one() -> str:
     :return:
     """
     url = "https://v1.hitokoto.cn/"
-    res = requests.get(url).json()
-    return res["hitokoto"] + "    ----" + res["from"]
+    try:
+            res = requests.get(url, timeout=5).json()
+        return res["hitokoto"] + "    ----" + res["from"]
+except Exception:
+return ""
 
 
 def add_notify_function():
@@ -955,7 +961,8 @@ def send(title: str, content: str, ignore_default_config: bool = False, **kwargs
             return
 
     hitokoto = push_config.get("HITOKOTO")
-    content += "\n\n" + one() if hitokoto else ""
+_quote = one() if hitokoto else ""
+content += "\n\n" + _quote if _quote else ""
 
     notify_function = add_notify_function()
     ts = [
