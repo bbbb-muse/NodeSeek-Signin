@@ -241,7 +241,7 @@ def save_cookie(var_name: str, cookie: str):
         return save_cookie_to_ql(var_name, cookie)
     elif env_type == "github":
         # 安全说明: 不再把 Cookie 明文写回 Actions 变量 (variables 不加密/不打码)。
-                # 如需自动回写, 请改用 Secrets API (需 libsodium 加密) 后再启用。
+        # 如需自动回写, 请改用 Secrets API (需 libsodium 加密) 后再启用。
         print("检测到GitHub环境：出于安全原因已禁用 Cookie 明文回写到 Actions 变量，请手动更新 Secret NS_COOKIE")
         return False
     else:
@@ -613,9 +613,9 @@ if __name__ == "__main__":
                 print("尝试重新登录获取新Cookie...")
                 new_cookie = session_login(user, password, solver_type, api_base_url, client_key)
                 if new_cookie:
-                    print("登录成功，使用新Cookie重新签到...")
-                cookie_list[i] = new_cookie
-                                cookies_updated = True
+                        print("登录成功，使用新Cookie重新签到...")
+                    cookie_list[i] = new_cookie
+                    cookies_updated = True
                 result, msg = sign(new_cookie, ns_random)
                     if result in ["success", "already"]:
                         success_count += 1
@@ -666,4 +666,4 @@ if __name__ == "__main__":
             print(f"保存Cookie变量异常: {e}")
     if max_count > 0 and success_count == 0:
         print("所有账号签到均失败，退出码 1")
-sys.exit(1)
+        sys.exit(1)
