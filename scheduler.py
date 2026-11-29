@@ -27,7 +27,7 @@ def get_run_config():
         
         h, m = map(int, s.split(':'))
         return 0 <= h <= 23 and 0 <= m <= 59 
-        if re.fullmatch(r'\d{2}:\d{2}', run_at_env) and _valid_hhmm(run_at_env):
+    if re.fullmatch(r'\d{2}:\d{2}', run_at_env) and _valid_hhmm(run_at_env):
         print(f"检测到固定时间模式: {run_at_env}", flush=True)
         return 'fixed', run_at_env
     
