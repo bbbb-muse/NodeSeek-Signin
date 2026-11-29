@@ -613,10 +613,10 @@ if __name__ == "__main__":
                 print("尝试重新登录获取新Cookie...")
                 new_cookie = session_login(user, password, solver_type, api_base_url, client_key)
                 if new_cookie:
-                        print("登录成功，使用新Cookie重新签到...")
+                    print("登录成功，使用新Cookie重新签到...")
                     cookie_list[i] = new_cookie
                     cookies_updated = True
-                result, msg = sign(new_cookie, ns_random)
+                    result, msg = sign(new_cookie, ns_random)
                     if result in ["success", "already"]:
                         success_count += 1
                         print(f"账号 {display_user} 签到成功: {msg}")
